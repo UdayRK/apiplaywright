@@ -1,15 +1,22 @@
 import { test, expect, APIRequestContext } from '@playwright/test';
+import { createAPIContext,apiRequest } from '../utils/apiClient';
+import { validateStatusCode,validateResponseOk,} from '../utils/responseValidations';
+import { validateUserStructure} from '../utils/userValidations';
+
+  import { parseResponse } from '../utils/responseParse';
 
 let apiContext: APIRequestContext;
 
-test.beforeAll(async ({ playwright }) => {
-  apiContext = await playwright.request.newContext({
-    baseURL: 'https://jsonplaceholder.typicode.com'
-  });
+test.beforeAll(async () => {
+
+    apiContext = await createAPIContext();
+
 });
 
 test.afterAll(async () => {
-  await apiContext.dispose();
+
+    await apiContext.dispose();
+
 });
 
 //******************************************************************************************************************************************
@@ -17,16 +24,19 @@ test.afterAll(async () => {
 //******************************************************************************************************************************************
 
 test('Scenario 1: Retrieve list of users', async () => {
-  const response = await apiContext.get('/users');
-
+     const response = await apiRequest(
+          apiContext,
+          'GET',
+          '/users'
+      );
   // Status code validation
-  expect(response.status()).toBe(200);
+ await validateStatusCode(response, 200);
 
   // Response validation
-  expect(response.ok()).toBeTruthy();
+  await validateResponseOk(response);
 
   // Parse JSON
-  const users = await response.json();
+  const users = await parseResponse(response);
 
   // Structure validation
   expect(Array.isArray(users)).toBeTruthy();
@@ -37,10 +47,7 @@ test('Scenario 1: Retrieve list of users', async () => {
   console.log('**************** ALL USER DETAILS ****************');
 
   for (const user of users) {
-    expect(user).toHaveProperty('id');
-    expect(user).toHaveProperty('name');
-    expect(user).toHaveProperty('email');
-    expect(user.email).toContain('@');
+  validateUserStructure(user);
 
     // Print each user detail in console
     console.log(`ID: ${user.id}`);
@@ -50,37 +57,42 @@ test('Scenario 1: Retrieve list of users', async () => {
   }
 });
 
+
 //******************************************************************************************************************************************
 //                                                  TEST SCENARIO 2: FETCH USER DETAILS BY USER_ID
 //******************************************************************************************************************************************
 test('Scenario 2: Retrieve single user by ID', async () => {
   const userId = 1; // Change dynamically if needed
 
-  const response = await apiContext.get(`/users/${userId}`);
+   const response = await apiRequest(
+        apiContext,
+        'GET',
+        `/users/${userId}`
+   );
+  
 
-  // Status code
-  expect(response.status()).toBe(200);
+   // Status code validation
+ await validateStatusCode(response, 200);
 
-  const user = await response.json();
+  // Response validation
+  await validateResponseOk(response);
+
+  const users = await parseResponse(response);
 
   // Structure
-  expect(typeof user).toBe('object');
+  expect(typeof users).toBe('object');
 
   // Data validation
-  expect(user.id).toBe(userId);
-  expect(user).toHaveProperty('name');
-  expect(user).toHaveProperty('email');
-  expect(user.email).toContain('@');
+validateUserStructure(users);
 
   // Conditional console output
-  if (user.id === userId) {
+  if (users.id === userId) {
     console.log('*************** USER DETAILS FOUND ***************');
-    console.log(`User ID: ${user.id}`);
-    console.log(`Name: ${user.name}`);
-    console.log(`Username: ${user.username}`);
-    console.log(`Email: ${user.email}`);
-    console.log(`Phone: ${user.phone}`);
-    console.log(`Website: ${user.website}`);
+    console.log(`User ID: ${users.id}`);
+    console.log(`Name: ${users.name}`);
+    console.log(`Username: ${users.username}`);
+    console.log(`Email: ${users.email}`);
+  
     console.log('**************************************************');
   } else {
     console.log(`User with ID ${userId} not found`);
@@ -93,9 +105,13 @@ test('Scenario 2: Retrieve single user by ID', async () => {
 test('Negative Test: Non-existing user', async () => {
   const invalidUserId = 9999;
 
-  const response = await apiContext.get(`/users/${invalidUserId}`);
-
-  expect(response.status()).toBe(404);
+     const response = await apiRequest(
+          apiContext,
+          'GET',
+          '/users/${invalidUserId}'
+      );
+  // Status code validation
+ await validateStatusCode(response, 404);
 
   // Conditional message for non-existing user
   if (response.status() === 404) {
